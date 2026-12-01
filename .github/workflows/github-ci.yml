@@ -8,17 +8,19 @@ on:
     branches:
       - main
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   checks:
+    permissions:
+      contents: read
     name: Linting, dependency check and unit tests
     runs-on: ubuntu-24.04
     steps:
 
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
+        persist-credentials: false
         fetch-depth: 0
 
     - name: Use Node.js LTS 22
@@ -32,7 +34,7 @@ jobs:
     - name: Check Node.js engine compatibility
       run: npm run check-engine
 
-    - name: Perfrom ESLint check
+    - name: Perform ESLint check
       run: npm run lint
 
     - name: Validate current commit (last commit) with commitlint
@@ -43,7 +45,7 @@ jobs:
       if: github.event_name == 'pull_request'
       run: npm run lint:commit -- --from ${{ github.event.pull_request.base.sha }} --to ${{ github.event.pull_request.head.sha }} --verbose
 
-    - name: Perfrom Licenses check
+    - name: Perform Licenses check
       run: npm run check-licenses
 
     - name: Perform dependency check

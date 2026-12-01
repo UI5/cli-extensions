@@ -28,15 +28,16 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      issues: write # Matches Release Please's documented workflow permissions.
     outputs:
       releases_created: ${{steps.release.outputs.releases_created}}
       paths_released: ${{steps.release.outputs.paths_released}}
     steps:
+    # Manifest mode: release-please-config.json defines the packages to release.
     - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
       id: release
       with:
-        token: ${{secrets.GH_OPENUI5BOT}}
-        path: packages/${{inputs.package-folder}}
+        token: ${{secrets.GITHUB_TOKEN}}
   publish-package:
     needs: pull-request
     if: >-
@@ -58,13 +59,17 @@ jobs:
     steps:
     - name: Checkout
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
     - name: Node.js LTS
       uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
       with:
+        # Avoid restoring dependency caches in this privileged publishing job.
+        package-manager-cache: false
         node-version: 24.x
     - name: Publish to npm
       env:
         PATH_RELEASED: ${{matrix.path_released}}
       run: |
         cd "$PATH_RELEASED"
-        npm publish --workspaces false --access public --tag next
+        npm publish --ignore-scripts --workspaces false --access public --tag next

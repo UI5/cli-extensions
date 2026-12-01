@@ -8,11 +8,12 @@ on:
     branches:
       - main
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   test:
+    permissions:
+      contents: read
     name: Unit and Integration
     strategy:
       matrix:
@@ -22,6 +23,8 @@ jobs:
     steps:
 
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
 
     - name: Setup Node.js
       uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -39,6 +42,8 @@ jobs:
 
 # Test matrix for older @ui5/cli versions to ensure compatibility
   test-ui5cli-matrix:
+    permissions:
+      contents: read
     name: Integration tests with @ui5/cli ${{matrix.ui5-cli}}
     strategy:
       fail-fast: false
@@ -50,6 +55,8 @@ jobs:
     steps:
 
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
 
     - name: Use Node.js LTS
       uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
