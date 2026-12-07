@@ -52,4 +52,4 @@ jobs:
       run: npm run knip
 
     - name: Run unit tests
-      run: npm run test:unit
+      run: npm run test:unit:coverage
