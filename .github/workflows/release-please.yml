@@ -9,6 +9,10 @@ on:
         type: choice
         options:
           - middleware-code-coverage
+      confirm_publish:
+        description: "Type 'publish' to publish the selected package from v2. Use only if that version is not already on npm."
+        required: true
+        type: string
   push:
     branches:
       - v2
@@ -17,40 +21,61 @@ permissions: {}
 
 jobs:
   pull-request:
+    # Manual dispatch is publish-only; it must not create or update release PRs.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/v2'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
       pull-requests: write
+      issues: write # Matches Release Please's documented workflow permissions.
     outputs:
       releases_created: ${{steps.release.outputs.releases_created}}
       paths_released: ${{steps.release.outputs.paths_released}}
     steps:
+    # Manifest mode: release-please-config.json defines the packages to release.
     - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
       id: release
       with:
-        token: ${{secrets.GH_OPENUI5BOT}}
-        path: packages/${{inputs.package-folder}}
+        token: ${{secrets.GITHUB_TOKEN}}
+        target-branch: v2
+
   publish-package:
     needs: pull-request
-    if: ${{needs.pull-request.outputs.releases_created && toJson(fromJson(needs.pull-request.outputs.paths_released)) != '[]'}}
+    if: >-
+      ${{ !cancelled() && github.ref == 'refs/heads/v2'
+          && ((github.event_name == 'workflow_dispatch'
+               && inputs.confirm_publish == 'publish'
+               && inputs.package-folder == 'middleware-code-coverage')
+              || (github.event_name == 'push'
+                  && needs.pull-request.result == 'success'
+                  && needs.pull-request.outputs.releases_created == 'true'
+                  && toJson(fromJson(needs.pull-request.outputs.paths_released || '[]')) != '[]')) }}
     runs-on: ubuntu-24.04
     permissions:
       id-token: write # Required for trusted publishing via OIDC (https://docs.npmjs.com/trusted-publishers)
-    # The GitHub Actions Environment configured for the trusted publisher
+    # Allow main and v2 in this environment's deployment branch policy.
     environment: npmjs:@ui5/middleware-code-coverage
     strategy:
       matrix:
-        path_released: ${{fromJson(needs.pull-request.outputs.paths_released)}}
+        path_released: ${{ github.event_name == 'workflow_dispatch'
+          && fromJson(format('["packages/{0}"]', inputs.package-folder))
+          || fromJson(needs.pull-request.outputs.paths_released || '[]') }}
     steps:
     - name: Checkout
-      uses: actions/checkout@v7
-    - name: Node.js LTS
-      uses: actions/setup-node@v7
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
+        persist-credentials: false
+        # Publish the exact v2 commit that triggered this run.
+        ref: ${{ github.sha }}
+    - name: Node.js LTS
+      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        # Avoid restoring dependency caches in this privileged publishing job.
+        package-manager-cache: false
         node-version: 24.x
     - name: Publish to npm
       env:
         PATH_RELEASED: ${{matrix.path_released}}
       run: |
         cd "$PATH_RELEASED"
-        npm publish --workspaces false --access public
+        npm publish --ignore-scripts --workspaces false --access public
